@@ -29,7 +29,8 @@ files named `*.server.luau` (Scripts) and `*.client.luau` (LocalScripts). Note:
 - any analytics the game already sends (`AnalyticsService`, `HttpService` calls, other SDKs).
 
 If the game only lives in Studio (a `.rbxl` with no project files), you can't edit its scripts as files: work through
-Studio's own MCP server (below), or ask the user to insert the module and paste the scripts.
+Studio's own MCP server (below), which lets you do every step here yourself. Don't ask the user to insert the module
+or paste scripts.
 
 ### Studio's MCP server
 
@@ -46,26 +47,44 @@ from `list_roblox_studios` (it can be empty for a second while the server finds 
   are there), and keeps it after Stop;
 - look inside a running test: `execute_luau` with `datamodel_type: "Server"` or `"Client"`.
 
-It reads and changes the user's open places: say what you will do before you do it.
+It reads and changes the user's open places: say what you will do before you do it. If its tools aren't among yours,
+ask the user to switch it on (above) and to connect you under Quick connect, or add it to your own MCP settings as the
+stdio command above (`claude mcp add roblox-studio -- /Applications/RobloxStudio.app/Contents/MacOS/StudioMCP` in
+Claude Code on a Mac), then ask them to restart you if its tools still don't show.
 
 ## 2. Install
 
 Put the module in ReplicatedStorage, the way the project manages code:
 
-- **Wally** (a `wally.toml`): add `Glitchless = "glitchless-gg/glitchless@0.3.0"` under `[dependencies]`, run
-  `wally install`, and require `ReplicatedStorage.Packages.Glitchless`.
-- **Rojo without Wally**: copy `~/.glitchless/roblox/src` into the project (for example `src/shared/Glitchless`) so it
-  syncs to `ReplicatedStorage.Glitchless`. Keep the files as they are: `init.luau` makes the folder the module, and
-  `GlitchlessClient.client.luau` must stay a LocalScript inside it.
-- **Studio only**: build the model with `rojo build ~/.glitchless/roblox/default.project.json -o Glitchless.rbxm`
-  and ask the user to insert it into ReplicatedStorage (right-click → Insert from File).
+- **Rojo** (a `default.project.json`, with or without a `wally.toml`): copy `~/.glitchless/roblox/src` into the
+  project (for example `src/shared/Glitchless`) so it syncs to `ReplicatedStorage.Glitchless`. Keep the files as they
+  are: `init.luau` makes the folder the module, and `GlitchlessClient.client.luau` must stay a LocalScript inside it.
+  Glitchless isn't on Wally yet, so `wally install` can't add it.
+- **Studio only**: write the module into the open place yourself over Studio's MCP server, as the kit's
+  `roblox/test/studio.mjs` does. One `execute_luau` call (`datamodel_type: "Edit"`) a file of
+  `~/.glitchless/roblox/src`, `init.luau` first: it is the ModuleScript `Glitchless` in ReplicatedStorage;
+  `GlitchlessClient.client.luau` is a LocalScript inside it named `GlitchlessClient`; every other file is a
+  ModuleScript inside it, named without `.luau`. Each call makes the instance where it's missing and sets its
+  `Source` to the whole file as a Luau long string: `[==[`, a line end, the file, `]==]` (more `=` if the file holds
+  `]==]`). `execute_luau` can't fetch the files from GitHub, so they come from the kit on this computer. Then check
+  each one: `#game.ReplicatedStorage.Glitchless.Server.Source` (and the module's own) must be the file's size in
+  bytes, with each line end counted as one. Write any that differ once more; if it still differs, go on, and let the
+  play test (step 8) say whether the module loads.
+  Only when Studio's MCP server can't be used at all: download the ready-made model
+  (`curl -L -o Glitchless.rbxm https://github.com/glitchless-gg/glitchless/releases/download/glitchless-roblox/v0.3.0/Glitchless.rbxm`,
+  `curl.exe` in Windows PowerShell) and ask the user to insert it into ReplicatedStorage (right-click → Insert from
+  File).
 
-Then the user turns on **Allow HTTP Requests** (Game Settings → Security). Tell them: without it nothing is sent, and
-it can't be turned on from a script in a published game.
+Then turn on **Allow HTTP Requests**: without it nothing is sent. With Rojo, in the project file's tree, as the kit's
+`roblox/place.project.json` does: `"HttpService": { "$properties": { "HttpEnabled": true } }`. Over Studio's MCP
+server, `execute_luau` (`datamodel_type: "Edit"`) with `game:GetService("HttpService").HttpEnabled = true`. It's kept
+once the user saves or publishes the place: tell them to. Only when you can do neither, ask them to turn it on (Game
+Settings → Security). A script in a published game can't.
 
 ## 3. Initialize
 
-One server Script that runs when the server starts (ServerScriptService):
+One server Script that runs when the server starts (ServerScriptService; in a Studio-only game, make it over Studio's
+MCP server as you did the module, a `Script` with this as its `Source`):
 
 ```lua
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -258,6 +277,16 @@ A play test ends when `GlitchlessPlaytestDone` is true, or after 90 seconds (a s
 the run back from the Glitchless server the MCP server reads, so the game's intake must be that server. Without
 Allow HTTP Requests, or with Studio in a play test already, it stops and says so. `roblox/demo/server.server.luau`
 in the Glitchless repo does this.
+
+The hosted Glitchless server (api.glitchless.gg) has no `glitchless_playtest`, since it can't drive Studio on this
+computer. There, run the playtest's command line in a shell:
+`npx -y glitchless-playtest --engine roblox --server https://api.glitchless.gg --save baseline` before the change, and
+the same without `--save baseline` after (add `--studio "<part of the place's name>"` with several Studios open). It
+exits 1 on a regression, and takes its scenarios from `glitchless.playtest.json` if the project has one. It reads the
+play tests back from Glitchless Cloud with the workspace key `npx -y glitchless-mcp login` saves, and finds the game by
+the service in its `Glitchless.init`. If `npx -y glitchless-mcp whoami` says this computer isn't signed in, run
+`npx -y glitchless-mcp login` first. It prints a link and a code at once and waits for the user to approve them in the
+browser, so run it in the background if the shell times out, and give the user the link.
 
 A published game's first sessions arrive once real players join a server running the new version. Each publish is a
 new place version (`game.PlaceVersion`), which the SDK sends as the game's version, so `glitchless_compare_versions`
