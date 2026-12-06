@@ -17,7 +17,7 @@ have a way to measure the running game before and after a change.
 | `project.godot` | Godot 4.5+ | the Godot addon's README: `godot/addons/glitchless/README.md` in the Glitchless repo (`~/.glitchless/godot/addons/glitchless/README.md` if it's cloned there), then [references/godot.md](references/godot.md) for bug reports, streams, properties and multiplayer |
 | a `*.uproject` file | Unreal Engine 5.8, or the 5.9 MegaJam Preview (not its web target; 5.7 untested) | [references/unreal.md](references/unreal.md) |
 | `three` or `@react-three/fiber` in package.json | Three.js | [references/threejs.md](references/threejs.md) |
-| a Rojo `default.project.json` (or `*.project.json`), `wally.toml`, `*.rbxl` / `*.rbxlx`, or `.luau` scripts that call `game:GetService` | Roblox | [references/roblox.md](references/roblox.md) |
+| a Rojo `default.project.json` (or `*.project.json`), `wally.toml`, `*.rbxl` / `*.rbxlx`, or `.luau` scripts that call `game:GetService`; or no files, for a place that lives only in Roblox Studio | Roblox | [references/roblox.md](references/roblox.md) |
 | `phaser` in package.json, or a `<script>` that loads Phaser | Phaser 3.60+ or 4 | [references/phaser.md](references/phaser.md) |
 | `@babylonjs/core` or `babylonjs` in package.json, or a `<script>` that loads Babylon.js | Babylon.js 5+ | [references/babylon.md](references/babylon.md) |
 | `playcanvas` in package.json, a PlayCanvas Editor project (scripts using `pc.createScript` or `pc.Script`), or a `<script>` that loads PlayCanvas | PlayCanvas 2.x | [references/playcanvas.md](references/playcanvas.md) |
@@ -30,14 +30,10 @@ settings first.
 
 Settings, for every engine:
 
-- **Intake URL and client token.** If the user gave you them (a hosted Glitchless server prints both, for example
-  `Send telemetry to https://api.example.com with client token gl_pub_…`), use those. Otherwise use
-  `http://localhost:7777` and `gl_pub_dev`, a local server. On Glitchless Cloud with no token yet, call
-  `glitchless_create_game`: it returns the game's client token and intake URL. The hosted MCP server
-  (`https://api.glitchless.gg/mcp`) is signed in once it's connected; a local one signs in first
-  (`glitchless_sign_in`, or `npx -y glitchless-mcp login`; the user approves a code). The client token is public and
-  write-only, so it may live in the game's source. A secret or workspace key (`gl_sk_…`, `gl_ws_…`) never goes in
-  the game.
+- **Intake URL and client token.** Use the ones the user gave you. Otherwise `http://localhost:7777` and
+  `gl_pub_dev` (a local server); on Glitchless Cloud with no token yet, `glitchless_create_game` returns both. The
+  client token is public and write-only, so it may live in the game's source; a secret or workspace key (`gl_sk_…`,
+  `gl_ws_…`) never goes in the game.
 - **Privacy.** Keep the default anonymous mode: no player ID, coarse device facts, no positions. Ask the user
   before choosing another mode, since the game's privacy policy and store answers must then say so (each SDK's
   PRIVACY.md lists every field and has the wording). If they want to know whether players come back (retention:
