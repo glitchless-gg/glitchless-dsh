@@ -47,7 +47,10 @@ from `list_roblox_studios` (it can be empty for a second while the server finds 
 - play it: `start_stop_play` (`is_start: true`, then `false`), `get_studio_state` (the mode), and
   `get_console_output`, which during a play test holds that test's Output only (Glitchless's `[glitchless]` warnings
   are there), and keeps it after Stop;
-- look inside a running test: `execute_luau` with `datamodel_type: "Server"` or `"Client"`.
+- look inside a running test: `execute_luau` with `datamodel_type: "Server"` or `"Client"`. Don't send test events
+  this way: a command that requires Glitchless gets its own copy of the module, which was never started. There
+  `isEnabled()` is `true` and `track` and `flush` raise no error, but the calls only wait and nothing is sent. Put the
+  test calls in a temporary `Script` in ServerScriptService, which shares the game's copy, and delete it after.
 
 It reads and changes the user's open places: say what you will do before you do it. If its tools aren't among yours,
 ask the user to switch it on (above) and to connect you under Quick connect, or add it to your own MCP settings as the
@@ -59,8 +62,11 @@ Claude Code on a Mac), then ask them to restart you if its tools still don't sho
 Put the module in ReplicatedStorage, the way the project manages code. Take the first of these that fits:
 
 - **Wally** (a `wally.toml`): add `Glitchless = "glitchless-gg/glitchless@0.4.0"` under `[dependencies]` and run
-  `wally install`. The module is then `ReplicatedStorage.Packages.Glitchless` (where the project maps `Packages`), so
-  require that in the Script below.
+  `wally install`: it takes the newest 0.4.x (`wally update` moves a project that has an older one). The module is then
+  `ReplicatedStorage.Packages.Glitchless` (where the project maps `Packages`), so require that in the Script below.
+  If `rojo serve` is running, stop it before `wally install` and start it again after, then reconnect
+  Studio's Rojo plugin: `wally install` replaces the `Packages` folder, which can crash `rojo serve` (7.7.1 does) and
+  leave the open place without its packages.
 - **Rojo** (a `default.project.json` without a `wally.toml`): copy `~/.glitchless/roblox/src` into the
   project (for example `src/shared/Glitchless`) so it syncs to `ReplicatedStorage.Glitchless`. Keep the files as they
   are: `init.luau` makes the folder the module, and `GlitchlessClient.client.luau` must stay a LocalScript inside it.
@@ -158,6 +164,11 @@ Glitchless.init({
 - Calls made before Glitchless starts wait for it: a LocalScript that runs before `GlitchlessClient`, a server Script
   that runs before the one calling `init`, a `PlayerAdded` handler that runs before Glitchless's. Don't poll
   `isEnabled()` before calling, and don't call `init()` from the game's LocalScripts to hurry it.
+- To record what a player leaves with, make the calls in the game's `PlayerRemoving` handler before anything in it that
+  waits (a DataStore save): the player's session ends as they leave, and later calls are dropped without a warning. Up
+  to 0.4.0 (`Glitchless.VERSION`) they are also dropped when Glitchless's own handler runs first. Roblox runs the newest
+  handler first (it doesn't promise to), so there call `init` before the line that connects the game's handler, and
+  check in a play test that the event arrives.
 
 ## 4. Levels, deaths and the game's own events
 
@@ -367,6 +378,22 @@ A play test ends when `GlitchlessPlaytestDone` is true, or after 90 seconds (a s
 the run back from the Glitchless server the MCP server reads, so the game's intake must be that server. Without
 Allow HTTP Requests, or with Studio in a play test already, it stops and says so. `roblox/demo/server.server.luau`
 in the Glitchless repo does this.
+
+To play on a phone, tablet or console, give a scenario a `device` from Studio's Device Simulator, by the name Studio
+shows, in `glitchless.playtest.json` (glitchless-playtest 0.6.5 on):
+
+```json
+{
+  "engine": "roblox",
+  "scenarios": [
+    { "name": "computer", "device": "default", "params": { "autoplay": true, "seed": 7 } },
+    { "name": "phone", "device": "iPhone 16", "params": { "autoplay": true, "seed": 7 } }
+  ]
+}
+```
+
+It changes the screen and the input, not the speed: frame times are still this computer's. After each play test Studio
+goes back to the device it was on, also when the scenario's own `luau` chose one.
 
 Glitchless Cloud has a play test's data 3 to 5 minutes after it played, however short. When the tool answers that the run
 is still going, call it again with only `wait: true` until the result comes, and don't start the play test again.
