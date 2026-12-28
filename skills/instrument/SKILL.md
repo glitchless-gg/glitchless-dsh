@@ -1,6 +1,6 @@
 ---
 name: instrument
-description: Add Glitchless observability to a game (Unity 6.0+, Godot 4.5+, Unreal Engine 5.8 or 5.9, Three.js or React Three Fiber, Roblox, Phaser 3 or 4, Babylon.js, PlayCanvas or GameMaker 2024.2+, or plain HTML and JavaScript with no engine, such as a canvas game in one index.html), also in a Reddit post (Devvit Web). Frame-time percentiles, hitch attribution, errors, gameplay events, level heatmaps, and tools that let coding agents measure the running game. Use when the user wants telemetry, analytics, performance monitoring or "observability" in a game, or asks to add Glitchless.
+description: Add Glitchless observability to a game (Unity 6.0+, Godot 4.5+, Unreal Engine 5.8 or 5.9, Three.js or React Three Fiber, Roblox, Phaser 3 or 4, Babylon.js, PlayCanvas, Clay Engine or GameMaker 2024.2+, or plain HTML and JavaScript with no engine, such as a canvas game in one index.html), also in a Reddit post (Devvit Web). Frame-time percentiles, hitch attribution, errors, gameplay events, level heatmaps, and tools that let coding agents measure the running game. Use when the user wants telemetry, analytics, performance monitoring or "observability" in a game, or asks to add Glitchless.
 ---
 
 # Instrument a game with Glitchless
@@ -21,6 +21,7 @@ have a way to measure the running game before and after a change.
 | `phaser` in package.json, or a `<script>` that loads Phaser | Phaser 3.60+ or 4 | [references/phaser.md](references/phaser.md) |
 | `@babylonjs/core` or `babylonjs` in package.json, or a `<script>` that loads Babylon.js | Babylon.js 5+ | [references/babylon.md](references/babylon.md) |
 | `playcanvas` in package.json, a PlayCanvas Editor project (scripts using `pc.createScript` or `pc.Script`), or a `<script>` that loads PlayCanvas | PlayCanvas 2.x | [references/playcanvas.md](references/playcanvas.md) |
+| `clay.json` (even with imports from `three`) | Clay Engine | [references/clay.md](references/clay.md) |
 | a `*.yyp` file | GameMaker 2024.2+ | [references/gamemaker.md](references/gamemaker.md) |
 | an `index.html` (or another `.html` page) and none of the signs above: a game whose own script draws on a `<canvas>` or the page, often in one file | Plain HTML and JavaScript, no engine | [references/html.md](references/html.md) |
 | `devvit.json` (a game in a Reddit post, Devvit Web), whatever its client is made with | Reddit, with the client's engine | [references/reddit.md](references/reddit.md) first, then the client's engine's file |
@@ -35,16 +36,17 @@ Settings, for every engine:
   `gl_pub_dev` (a local server); on Glitchless Cloud with no token yet, `glitchless_create_game` returns both. The
   client token is public and write-only, so it may live in the game's source; a secret or workspace key (`gl_sk_…`,
   `gl_ws_…`) never goes in the game.
+- **Room for the game,** on Glitchless Cloud. A plan holds a set number of games. Before you change any code,
+  `glitchless_list_games` says how many more fit and, with no room, what makes some (connecting the workspace from
+  Glitchless Build costs nothing). An Owner does that, so tell the user and ask. A game already listed needs no room.
 - **Privacy.** Keep the default anonymous mode: no player ID, coarse device facts, no positions. Ask the user
   before choosing another mode, since the game's privacy policy and store answers must then say so (each SDK's
   PRIVACY.md lists every field and has the wording). If they want to know whether players come back (retention:
   D1, D7, D30), offer install mode: it adds only a random player ID kept on the device (`privacy: 'install'`;
   Godot `"privacy": "install"`; Unity `Privacy = Privacy.Install`; Unreal `Privacy=Install`). Anonymous mode
   can't count returning players. Full mode adds a stored player ID, device detail and positions. The Roblox SDK is
-  anonymous only: on Roblox a stored ID would be kept against the player's account, which Roblox's rules protect. Roblox
-  counts returning players itself: on Glitchless Cloud the user connects with Roblox and its D1, D7 and D30 join the
-  dashboard, or you read them through Roblox Studio's MCP server ([references/roblox.md](references/roblox.md),
-  section 7). Never ask for an Open Cloud API key: Roblox's policy is that apps don't request them.
+  anonymous only, and Roblox counts returning players itself: [references/roblox.md](references/roblox.md), section 7,
+  has how to read its numbers without an API key.
 - **How long data is kept,** for a privacy note. Glitchless Cloud keeps a game's events, sessions and bug reports
   for 14 days on Free, 90 on Indie and 400 on Studio (https://www.glitchless.gg/pricing.html has the current
   numbers), and up to 30 days more in backups. A promo, such as a game jam's, can lengthen that while it runs, and
@@ -67,7 +69,7 @@ Settings, for every engine:
 - **Bots.** Sessions from autoplay bots and tests must be marked synthetic, so they stay out of player numbers. An
   autoplay bot (`--autoplay --seed=N` in an engine game, `?autoplay=1&seed=N` on the web) also lets `glitchless_playtest`
   (or `npx -y glitchless-playtest` in a shell where the MCP server is the hosted one) compare builds before and after
-  a change; the Unity, Godot, Unreal, GameMaker and Phaser references show its `glitchless.playtest.json`, and they
+  a change; the Unity, Godot, Unreal, GameMaker, Clay and Phaser references show its `glitchless.playtest.json`, and they
   and the Roblox one say what to run from the hosted server.
 - **Testers.** On iOS the Godot, Unity and Unreal SDKs tell a TestFlight install from an App Store one themselves
   (`distribution` in the device fields) and mark its sessions `tester`, out of player numbers, even though a
@@ -93,6 +95,7 @@ purchases, a platformer about where players die. Glitchless doesn't assume a gen
    - Unity: `Glitchless.Track("play", "endless");` or a `Dictionary<string, object>`
    - Unreal: `FGlitchless::Track(TEXT("play"), TEXT("endless"));` (the attribute `what`) or a `TMap` of attributes
      and one of numbers; in Blueprint, Track Event (What) or Track Event
+   - Clay Engine uses `glitchless.track("gate", gateNumber)` with one optional numeric value.
    - GameMaker: `glitchless_track("play", "endless");` (the attribute `what`) or a struct
    - Roblox: `Glitchless.track(player, "play", { mode = "endless" })` in a server script, or
      `Glitchless.track("play", { mode = "endless" })` in a LocalScript
